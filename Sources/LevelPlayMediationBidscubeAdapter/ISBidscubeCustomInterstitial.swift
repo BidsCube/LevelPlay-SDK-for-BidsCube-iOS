@@ -2,7 +2,7 @@
 import Foundation
 import UIKit
 import IronSource
-import BidscubeSDK
+import bidscubeSdk
 
 @objc(ISBidscubeCustomInterstitial)
 public final class ISBidscubeCustomInterstitial: ISBaseInterstitial {
@@ -12,11 +12,15 @@ public final class ISBidscubeCustomInterstitial: ISBaseInterstitial {
 
     public override func loadAd(with adData: ISAdData, delegate: ISInterstitialAdDelegate) {
         guard let placementId = bidscubePlacementId(from: adData) else {
-            delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+            DispatchQueue.main.async {
+                delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+            }
             return
         }
         guard BidscubeSDK.isInitialized() else {
-            delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorInternal, errorMessage: "BidscubeSDK is not initialized")
+            DispatchQueue.main.async {
+                delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorInternal, errorMessage: "BidscubeSDK is not initialized")
+            }
             return
         }
 
@@ -32,13 +36,18 @@ public final class ISBidscubeCustomInterstitial: ISBaseInterstitial {
     }
 
     public override func showAd(with viewController: UIViewController, adData: ISAdData, delegate: ISInterstitialAdDelegate) {
-        guard let placementId = bidscubePlacementId(from: adData) else {
-            delegate.adDidFailToShowWithErrorCode(ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+        let params = BidscubeLevelPlayServerParams.from(adData)
+        guard let placementId = params.placementId else {
+            DispatchQueue.main.async {
+                delegate.adDidFailToShowWithErrorCode(ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+            }
             return
         }
 
         guard placementId == readyPlacementId else {
-            delegate.adDidFailToShowWithErrorCode(ISAdapterErrorInternal, errorMessage: "Interstitial ad is not ready")
+            DispatchQueue.main.async {
+                delegate.adDidFailToShowWithErrorCode(ISAdapterErrorAdExpired, errorMessage: "Interstitial ad is not ready")
+            }
             return
         }
 
@@ -47,7 +56,11 @@ public final class ISBidscubeCustomInterstitial: ISBaseInterstitial {
         callback.delegate = delegate
         showCallback = callback
         let present = {
-            BidscubeSDK.presentImageAd(placementId, from: viewController, callback: callback)
+            if params.imageInterstitial {
+                BidscubeSDK.presentImageAd(placementId, from: viewController, callback: callback)
+            } else {
+                BidscubeSDK.showInterstitialVideoAd(placementId, from: viewController, callback: callback)
+            }
         }
         if Thread.isMainThread {
             present()

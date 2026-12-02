@@ -2,7 +2,7 @@
 import Foundation
 import UIKit
 import IronSource
-import BidscubeSDK
+import bidscubeSdk
 
 @objc(ISBidscubeCustomRewardedVideo)
 public final class ISBidscubeCustomRewardedVideo: ISBaseRewardedVideo {
@@ -12,11 +12,15 @@ public final class ISBidscubeCustomRewardedVideo: ISBaseRewardedVideo {
 
     public override func loadAd(with adData: ISAdData, delegate: ISRewardedVideoAdDelegate) {
         guard let placementId = bidscubePlacementId(from: adData) else {
-            delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+            DispatchQueue.main.async {
+                delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+            }
             return
         }
         guard BidscubeSDK.isInitialized() else {
-            delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorInternal, errorMessage: "BidscubeSDK is not initialized")
+            DispatchQueue.main.async {
+                delegate.adDidFailToLoadWith(.internal, errorCode: ISAdapterErrorInternal, errorMessage: "BidscubeSDK is not initialized")
+            }
             return
         }
 
@@ -33,12 +37,16 @@ public final class ISBidscubeCustomRewardedVideo: ISBaseRewardedVideo {
 
     public override func showAd(with viewController: UIViewController, adData: ISAdData, delegate: ISRewardedVideoAdDelegate) {
         guard let placementId = bidscubePlacementId(from: adData) else {
-            delegate.adDidFailToShowWithErrorCode(ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+            DispatchQueue.main.async {
+                delegate.adDidFailToShowWithErrorCode(ISAdapterErrorMissingParams, errorMessage: "Missing placementId")
+            }
             return
         }
 
         guard placementId == readyPlacementId else {
-            delegate.adDidFailToShowWithErrorCode(ISAdapterErrorInternal, errorMessage: "Rewarded ad is not ready")
+            DispatchQueue.main.async {
+                delegate.adDidFailToShowWithErrorCode(ISAdapterErrorAdExpired, errorMessage: "Rewarded ad is not ready")
+            }
             return
         }
 
@@ -47,7 +55,7 @@ public final class ISBidscubeCustomRewardedVideo: ISBaseRewardedVideo {
         callback.delegate = delegate
         showCallback = callback
         let present = {
-            BidscubeSDK.presentVideoAd(placementId, from: viewController, callback: callback)
+            BidscubeSDK.showRewardedVideoAd(placementId, from: viewController, callback: callback)
         }
         if Thread.isMainThread {
             present()

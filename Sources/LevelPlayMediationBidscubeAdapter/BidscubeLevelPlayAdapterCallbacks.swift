@@ -2,7 +2,7 @@
 import Foundation
 import UIKit
 import IronSource
-import BidscubeSDK
+import bidscubeSdk
 
 // MARK: - Banner
 
@@ -41,9 +41,11 @@ final class BidscubeBannerLoadCallback: NSObject, AdCallback {
     func onAdFailed(_ placementId: String, errorCode: Int, errorMessage: String) {
         guard !finished else { return }
         finished = true
+        let mapped = BidscubeLevelPlayFailureKind.fromSDK(errorCode: errorCode, errorMessage: errorMessage)
+        let type: ISAdapterErrorType = mapped == .noFill ? .noFill : .internal
         let code = errorCode != 0 ? errorCode : ISAdapterErrorInternal
         DispatchQueue.main.async { [weak self] in
-            self?.delegate?.adDidFailToLoadWith(.noFill, errorCode: code, errorMessage: errorMessage)
+            self?.delegate?.adDidFailToLoadWith(type, errorCode: code, errorMessage: errorMessage)
         }
     }
 }
@@ -118,15 +120,17 @@ final class BidscubeRewardedShowCallback: NSObject, AdCallback {
         }
     }
     func onVideoAdCompleted(_ placementId: String) {
-        rewardGuard.onVideoCompleted()
         DispatchQueue.main.async { [weak self] in
             guard let delegate = self?.delegate else { return }
             bidscubeInvokeOptional(delegate, selector: "adDidEnd")
         }
-        rewardGuard.maybeReward(delegate)
     }
     func onVideoAdSkipped(_ placementId: String) {
         rewardGuard.onVideoSkipped()
+    }
+    func onUserRewarded(_ placementId: String) {
+        rewardGuard.onVideoCompleted()
+        rewardGuard.maybeReward(delegate)
     }
 }
 #endif

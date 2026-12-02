@@ -1,20 +1,14 @@
-# LevelPlay (IronSource) mediation — native iOS
+# LevelPlay mediation — iOS
 
-## Flow
+Adapter 1.1.0. Core SDK is `bidscube-sdk-ios` 1.2.13 (`import bidscubeSdk`), not a copy in this repo. IronSourceSDK 9.3.0.0. iOS 14.0+.
 
 ```text
-LevelPlay / IronSource
+LevelPlay
     ↓
-ISBidscubeCustom* adapters (CocoaPods)
+ISBidscubeCustom*  (CocoaPods, canImport(IronSource))
     ↓
-BidscubeSDK
+bidscubeSdk 1.2.13
 ```
-
-## Integration
-
-Use **CocoaPods** — `LevelPlayMediationBidscubeAdapter.podspec` + `IronSourceSDK`. SwiftPM ships manifest/stubs only; production custom-network integration requires IronSource linked at build time.
-
-## Dashboard classes
 
 | Role | Class |
 |------|-------|
@@ -23,46 +17,10 @@ Use **CocoaPods** — `LevelPlayMediationBidscubeAdapter.podspec` + `IronSourceS
 | Interstitial | `ISBidscubeCustomInterstitial` |
 | Rewarded | `ISBidscubeCustomRewardedVideo` |
 
-**Instance:** `placementId`
+Instance key: `placementId`. Optional `interstitial_format=image`.
 
-**Optional instance keys**
+`setConsent` / `setMetaDataWithKey` write `IABTCF_PurposeConsents`, `IABUSPrivacy_String`, and `IABCOPPA_Status` before init and load.
 
-| Key | Applied |
-|-----|---------|
-| `userId` / `user_id` | `SDKConfig.userId` only when this adapter calls `BidscubeSDK.initialize` |
-| `request_authority`, `ssp_host`, `stats_authority` | Parsed and ignored. The SDK keeps its built-in SSP endpoint |
-| pod keys (`openrtb_pod_metadata_enabled`, `video_pod_*`) | Parsed and ignored. This iOS SDK has no pod config |
+Banner: one `getImageAdView` on load, `destroyAd` removes the view. Fullscreen load does not request a creative. Show uses the LevelPlay view controller: `showInterstitialVideoAd` or `showRewardedVideoAd`. Reward only from `onUserRewarded`.
 
-Host apps can set the publisher id before LevelPlay init:
-
-```swift
-ISBidscubeCustomAdapter.setUserId("USER_ID")
-```
-
-An empty string clears the pending id. The call is ignored once `BidscubeSDK.initialize` has completed. After init, use `BidscubeSDK.setUserId`. Consent (`gdpr`, `us_privacy`, `coppa`) is read from IAB `UserDefaults` on each ad request and is not an adapter config field.
-
-## Formats
-
-| Format | Load | Show |
-|--------|------|------|
-| Banner | One `getImageAdView`. LevelPlay receives that `UIView` | LevelPlay displays the view |
-| Interstitial | Checks init and `placementId`, marks this adapter instance ready, `adDidLoad`. No SSP request | One `presentImageAd` from the LevelPlay view controller |
-| Rewarded | Same ready check, no SSP request | One `presentVideoAd`. `adRewarded` only after `onVideoAdCompleted` without a skip or early close |
-
-**Native LevelPlay:** not supported.
-
-LevelPlay can select this network before a real fill exists. A no-fill or playback error is reported from **show**. Ready state is per adapter instance.
-
-## Apple TV
-
-`BidscubeSDK` supports tvOS 14+: focus, Select for clicks, Menu to close fullscreen, and an Apple TV user agent. tvOS has no WebKit, so HTML creatives fail closed and a direct image or mp4/m3u8 plays instead. IMA/VAST stays on iOS. `IronSourceSDK` does not ship a tvOS binary (`platforms.ios` only), so this LevelPlay adapter cannot be linked into an Apple TV target. Use `BidscubeSDK` directly on tvOS.
-
-## OpenRTB 2.6
-
-Not implemented. Adapter does not POST OpenRTB bid requests.
-
-## Clean archive
-
-```bash
-git archive --format=zip --output ../LevelPlay-SDK-iOS-release.zip HEAD
-```
+HTTP 204 / error code `-9` maps to `ISAdapterErrorType.noFill`. A show without a ready instance uses `ISAdapterErrorAdExpired`.

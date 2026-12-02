@@ -1,13 +1,11 @@
 # Release status (LevelPlay — iOS)
 
-**LevelPlay iOS:** supported for **Banner**, **Interstitial** (static/image), and **Rewarded** via CocoaPods `LevelPlayMediationBidscubeAdapter`.
+**LevelPlay iOS:** adapter **1.1.0** for Banner, Interstitial, and Rewarded. Core SDK is CocoaPods `bidscubeSdk` **1.2.13** (not a copy in this repo). IronSourceSDK **9.3.0.0**. iOS **14.0+**.
 
-**Integration:** use **CocoaPods** with `IronSourceSDK` + `LevelPlayMediationBidscubeAdapter`. SwiftPM alone does not link IronSource; `ISBidscubeCustom*` types require `canImport(IronSource)`.
+**Integration:** CocoaPods. SwiftPM resolves `bidscubeSdk` but does not link IronSource, so `ISBidscubeCustom*` require `canImport(IronSource)`.
 
-**OpenRTB 2.6:** not implemented yet (response-side parsing belongs in `BidscubeSDK`; adapter does not POST bid requests).
+**OpenRTB 2.6:** not implemented. Endpoint override keys are ignored.
 
-**Apple TV:** `BidscubeSDK` supports tvOS. LevelPlay does not — `IronSourceSDK` has no tvOS slice.
+**Apple TV:** not a LevelPlay target. `IronSourceSDK` has no tvOS slice.
 
-**Load/show:** banner loads once via `getImageAdView`. Interstitial and rewarded load only mark the instance ready; show is the single SSP request (`presentImageAd` / `presentVideoAd`).
-
-**Presenter:** fullscreen show uses the `UIViewController` passed by LevelPlay.
+**Load/show:** banner loads once via `getImageAdView` and `destroyAd` detaches it. Interstitial and rewarded load only mark the instance ready. Show uses `showInterstitialVideoAd` / `showRewardedVideoAd` with LevelPlay's view controller. `interstitial_format=image` uses `presentImageAd`. Reward only from `onUserRewarded`.

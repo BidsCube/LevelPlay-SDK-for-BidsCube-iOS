@@ -1,7 +1,6 @@
 #if canImport(IronSource)
 import Foundation
 import IronSource
-import BidscubeSDK
 
 /// Reward at most once per show, only after video completion.
 final class BidscubeRewardedRewardGuard {
@@ -22,7 +21,9 @@ final class BidscubeRewardedRewardGuard {
     }
 
     func onClosedBeforeCompletion() {
-        invalidated = true
+        if !didReward {
+            invalidated = true
+        }
     }
 
     func maybeReward(_ delegate: ISRewardedVideoAdDelegate?) {

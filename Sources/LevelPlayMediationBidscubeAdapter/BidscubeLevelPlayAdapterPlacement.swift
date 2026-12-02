@@ -4,65 +4,58 @@ import IronSource
 
 struct BidscubeLevelPlayServerParams {
     let placementId: String?
-    let requestAuthority: String?
-    let sspHost: String?
-    let statsAuthority: String?
-    let hasReservedOpenRtbParams: Bool
-    /// `userId` or `user_id` from the LevelPlay instance. Applied only if this adapter initializes the SDK.
     let userId: String?
+    let imageInterstitial: Bool
 
     static func from(_ adData: ISAdData) -> BidscubeLevelPlayServerParams {
-        let placementId = bidscubePlacementId(from: adData)
-        let configuration = adData.value(forKey: "configuration") as? [String: Any] ?? [:]
-
-        func string(_ key: String) -> String? {
-            let value = configuration[key] as? String ?? adData.value(forKey: key) as? String
-            guard let value else { return nil }
-            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return nil }
-            return trimmed
+        let fields = stringFields(from: adData)
+        if fields.configuration["request_authority"] != nil
+            || fields.configuration["ssp_host"] != nil
+            || fields.configuration["stats_authority"] != nil
+            || fields.topLevel["request_authority"] != nil
+            || fields.topLevel["ssp_host"] != nil
+            || fields.topLevel["stats_authority"] != nil {
+            NSLog("BidscubeLevelPlay: request_authority / ssp_host / stats_authority are ignored; bidscube-sdk-ios keeps its built-in SSP endpoint.")
         }
-
-        let openRtbKeys = [
-            "openrtb_pod_metadata_enabled",
-            "video_pod_duration_validation_mode",
-            "video_pod_skip_policy",
-            "video_pod_continue_on_slot_error",
-            "video_pod_show_counter",
-        ]
-        let hasOpenRtb = openRtbKeys.contains { string($0) != nil }
-        if hasOpenRtb {
-            NSLog("BidscubeLevelPlay: OpenRTB server parameters are reserved; native OpenRTB 2.6 response parsing is not implemented yet.")
-        }
-        let requestAuthority = string("request_authority")
-        let sspHost = string("ssp_host")
-        let statsAuthority = string("stats_authority")
-        if requestAuthority != nil || sspHost != nil || statsAuthority != nil {
-            NSLog("BidscubeLevelPlay: request_authority / ssp_host / stats_authority parsed but not applied yet.")
-        }
-
         return BidscubeLevelPlayServerParams(
-            placementId: placementId,
-            requestAuthority: requestAuthority,
-            sspHost: sspHost,
-            statsAuthority: statsAuthority,
-            hasReservedOpenRtbParams: hasOpenRtb,
-            userId: string("userId") ?? string("user_id")
+            placementId: BidscubeLevelPlayPlacementParsing.placementId(
+                configuration: fields.configuration,
+                topLevel: fields.topLevel
+            ),
+            userId: BidscubeLevelPlayPlacementParsing.userId(
+                configuration: fields.configuration,
+                topLevel: fields.topLevel
+            ),
+            imageInterstitial: BidscubeLevelPlayPlacementParsing.wantsImageInterstitial(
+                configuration: fields.configuration,
+                topLevel: fields.topLevel
+            )
         )
+    }
+
+    private static func stringFields(from adData: ISAdData) -> (configuration: [String: String], topLevel: [String: String]) {
+        let configuration = adData.value(forKey: "configuration") as? [String: Any] ?? [:]
+        var configStrings: [String: String] = [:]
+        for (key, value) in configuration {
+            if let string = value as? String {
+                configStrings[key] = string
+            }
+        }
+        var topLevel: [String: String] = [:]
+        for key in [
+            LevelPlayMediationBidscubeAdapterManifest.placementInstanceKey,
+            "userId", "user_id", "interstitial_format",
+            "request_authority", "ssp_host", "stats_authority"
+        ] {
+            if let string = adData.value(forKey: key) as? String {
+                topLevel[key] = string
+            }
+        }
+        return (configStrings, topLevel)
     }
 }
 
 func bidscubePlacementId(from adData: ISAdData) -> String? {
-    let key = LevelPlayMediationBidscubeAdapterManifest.placementInstanceKey
-    if let configuration = adData.value(forKey: "configuration") as? [String: Any],
-       let placementId = configuration[key] as? String,
-       !placementId.isEmpty {
-        return placementId
-    }
-    if let placementId = adData.value(forKey: key) as? String,
-       !placementId.isEmpty {
-        return placementId
-    }
-    return nil
+    BidscubeLevelPlayServerParams.from(adData).placementId
 }
 #endif
